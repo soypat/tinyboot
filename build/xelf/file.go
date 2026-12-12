@@ -354,13 +354,20 @@ func (fs FileSection) Name() (string, error) {
 
 // Open returns a new [io.SectionReader] reading the ELF section body.
 func (fs FileSection) Open() *io.SectionReader {
+	sr := fs.reader()
+	return &sr
+}
+
+// reader is [FileSection.Open] by value, for a caller that keeps the reader in
+// a struct of its own and so need not allocate one.
+func (fs FileSection) reader() io.SectionReader {
 	s := fs.ptr()
 	if s.Type == SecTypeNobits {
-		return io.NewSectionReader(&nobitsSectionReader{}, 0, int64(s.SizeOnFile))
+		return *io.NewSectionReader(&nobitsSectionReader{}, 0, int64(s.SizeOnFile))
 	} else if s.Flags&SectionFlag(secFlagCompressed) != 0 {
-		return io.NewSectionReader(&unsupportedCompressionReader{}, 0, int64(s.SizeOnFile))
+		return *io.NewSectionReader(&unsupportedCompressionReader{}, 0, int64(s.SizeOnFile))
 	}
-	return io.NewSectionReader(&s.sr, 0, 1<<63-1)
+	return *io.NewSectionReader(&s.sr, 0, 1<<63-1)
 }
 
 // AppendData appends the section's body to the dst buffer and returns the result.
@@ -460,6 +467,42 @@ func (fs FileSection) OfProg() (progIdx int, err error) {
 		return -1, build.ErrNotInSegment
 	}
 	return progIdx, nil
+}
+
+// LoadAddr returns where the section's file bytes are placed at load time: the
+// physical address its one containing PT_LOAD segment maps its virtual address
+// to. A firmware image's .data runs at a RAM address and is loaded at a flash
+// address, from which startup code copies it.
+//
+// Unlike [FileSection.OfProg] only PT_LOAD segments are considered: an
+// exception index segment such as PT_ARM_EXIDX lies inside a PT_LOAD and would
+// otherwise make every section in it ambiguous. A section with no file bytes,
+// not allocated, or in no PT_LOAD fails with [build.ErrNotInSegment]; one in
+// two fails with [build.ErrSegmentAmbiguous].
+func (fs FileSection) LoadAddr() (uint64, error) {
+	s := fs.ptr()
+	if s.Type == SecTypeNobits || s.Flags&SecFlagAlloc == 0 || s.SizeOnFile == 0 {
+		return 0, build.ErrNotInSegment
+	}
+	lma, found := uint64(0), false
+	for i := 0; i < fs.f.NumProgs(); i++ {
+		p, err := fs.f.Prog(i)
+		if err != nil {
+			return 0, err
+		}
+		ph := p.ProgHeader()
+		if ph.Type != ProgTypeLoad || s.Addr < ph.Vaddr || s.Addr-ph.Vaddr >= ph.Memsz {
+			continue
+		}
+		if found {
+			return 0, build.ErrSegmentAmbiguous
+		}
+		lma, found = ph.Paddr+(s.Addr-ph.Vaddr), true
+	}
+	if !found {
+		return 0, build.ErrNotInSegment
+	}
+	return lma, nil
 }
 
 // IsProgAlloc returns true if the section belongs to a prog segment that occupies memory.

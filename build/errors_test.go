@@ -9,7 +9,7 @@ import (
 // line comment would make stringer fall back to the constant's name.
 func TestErrorText(t *testing.T) {
 	seen := make(map[string]buildErr)
-	for e := buildErr(1); e <= ErrRelocUnsupported; e++ {
+	for e := buildErr(1); e <= ErrDuplicateRegion; e++ {
 		msg := e.Error()
 		if msg == "" || strings.HasPrefix(msg, "Err") || strings.HasPrefix(msg, "buildErr(") {
 			t.Errorf("error %d has no message of its own: %q", e, msg)
@@ -24,7 +24,7 @@ func TestErrorText(t *testing.T) {
 func TestErrorAllocs(t *testing.T) {
 	var err error
 	allocs := testing.AllocsPerRun(10, func() {
-		for e := buildErr(1); e <= ErrRelocUnsupported; e++ {
+		for e := buildErr(1); e <= ErrDuplicateRegion; e++ {
 			err = e
 		}
 	})

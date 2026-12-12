@@ -91,4 +91,17 @@ const (
 	ErrNoRelocationData    // empty relocation data
 	ErrNoRelocationSymbols // no symbols for relocation
 	ErrRelocUnsupported    // relocation unsupported for machine
+
+	// Linker scripts.
+	ErrUndefinedSymbol // undefined symbol
+	ErrSymbolCycle     // symbol defined in terms of itself
+	ErrExprTooDeep     // expression nested too deeply
+	ErrDivideByZero    // division by zero
+	ErrRegionNotFound  // memory region not found
+	ErrTooManySources  // too many script sources
+	ErrUnresolvedExpr  // expression needs a link-time value
+	ErrBadNumber       // malformed number
+	ErrNumberOverflow  // number overflows 64 bits
+	ErrBadMemoryAttr   // bad memory region attribute
+	ErrDuplicateRegion // memory region defined twice
 )

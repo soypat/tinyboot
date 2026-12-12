@@ -1,10 +1,34 @@
 package xobj
 
 import (
+	"strconv"
+
 	"github.com/soypat/tinyboot/build"
 	"github.com/soypat/tinyboot/build/xelf"
 	"github.com/soypat/tinyboot/build/xwasm"
 )
+
+// Bind is a symbol's binding: whether other objects may link against it. It
+// numbers its values as ELF's st_bind does, so an ELF binding converts with a cast.
+type Bind uint8
+
+const (
+	BindLocal  Bind = iota // local
+	BindGlobal             // global
+	BindWeak               // weak
+)
+
+func (b Bind) String() string {
+	switch b {
+	case BindLocal:
+		return "local"
+	case BindGlobal:
+		return "global"
+	case BindWeak:
+		return "weak"
+	}
+	return "bind(" + strconv.Itoa(int(b)) + ")"
+}
 
 // Symbol is a named range of a section: a function or a data object. Its name
 // is read on request: [File.SymbolNameLen] sizes a buffer,
@@ -22,6 +46,9 @@ type Symbol struct {
 	// header, so that between them they tile the section.
 	Off, Size uint64
 	Func      bool // A function rather than a data object.
+	// Bind is the ELF symbol's binding. A linked WebAssembly module has no
+	// notion of one and reports [BindGlobal] for everything.
+	Bind Bind
 
 	// name locates the name: an ELF string table offset, or a WebAssembly
 	// name map entry.
@@ -81,7 +108,7 @@ func (f *File) elfSymbols(yield func(Symbol) bool) error {
 	nsect := f.elf.NumSections()
 	thumb := f.elf.Header().Machine == xelf.MachineARM
 	for sym, ok := sr.Next(); ok; sym, ok = sr.Next() {
-		typ := xelf.SymType(sym.Info & 0xf)
+		typ := sym.Type()
 		if typ != xelf.SymTypeFunc && typ != xelf.SymTypeObject {
 			continue
 		}
@@ -107,6 +134,7 @@ func (f *File) elfSymbols(yield func(Symbol) bool) error {
 			Off:  sym.Value - sec.SectionHeader().Addr,
 			Size: sym.Size,
 			Func: typ == xelf.SymTypeFunc,
+			Bind: Bind(sym.Bind()),
 			name: xwasm.NameEntry{Off: uint64(sym.Name)},
 		}) {
 			return nil
@@ -149,6 +177,7 @@ func (f *File) wasmSymbols(yield func(Symbol) bool) error {
 			Off:     fn.Offset,
 			Size:    fn.End() - fn.Offset,
 			Func:    true,
+			Bind:    BindGlobal,
 			name:    j.nameOf(fn.Index),
 		}) {
 			return nil
@@ -166,6 +195,7 @@ func (f *File) wasmSymbols(yield func(Symbol) bool) error {
 			Section: data,
 			Off:     seg.Offset,
 			Size:    seg.End() - seg.Offset,
+			Bind:    BindGlobal,
 			name:    j.nameOf(seg.Index),
 		}) {
 			return nil

@@ -22,6 +22,8 @@ There are two main top level packages:
     - [`build/elfutil`](./build/elfutil): Manipulation of ELF files that works on top of `debug/elf` standard library package.
     - [`build/xelf`](./build/xelf): ELF reader written from scratch, with bounded allocation. Unlike `debug/elf` it never materializes section bodies or names unless asked, and it can encode as well as decode.
     - [`build/xdwarf`](./build/xdwarf): DWARF line-number reader in the same style, used to map addresses back to source files and lines.
+    - [`build/xobj`](./build/xobj): One format-neutral model of sections, symbols and line information over ELF binaries and WebAssembly modules.
+    - [`build/xld`](./build/xld): GNU ld linker-script reader in the same style, for the MEMORY regions an image is linked into.
     - [`build/uf2`](./build/uf2): Manipulation of Microsoft's UF2 format
 
 - [`filesystem`](./filesystem): Portable `io/fs`-like API over embedded filesystems (FAT12/16/32 and exFAT via [`soypat/fat`](https://github.com/soypat/fat), littlefs via [`soypat/lfs`](https://github.com/soypat/lfs)).

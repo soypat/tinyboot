@@ -64,11 +64,22 @@ func _() {
 	_ = x[ErrNoRelocationData-54]
 	_ = x[ErrNoRelocationSymbols-55]
 	_ = x[ErrRelocUnsupported-56]
+	_ = x[ErrUndefinedSymbol-57]
+	_ = x[ErrSymbolCycle-58]
+	_ = x[ErrExprTooDeep-59]
+	_ = x[ErrDivideByZero-60]
+	_ = x[ErrRegionNotFound-61]
+	_ = x[ErrTooManySources-62]
+	_ = x[ErrUnresolvedExpr-63]
+	_ = x[ErrBadNumber-64]
+	_ = x[ErrNumberOverflow-65]
+	_ = x[ErrBadMemoryAttr-66]
+	_ = x[ErrDuplicateRegion-67]
 }
 
-const _buildErr_name = "index out of rangesection not foundno symbolsno debug lineno binary: Read not called or failedunknown formatnot a string tablestring offset out of rangeunterminated stringbad magicunsupported versionident and header versions differunknown classunknown data encodingheader table offset overflows int64section count without section tablesection name table index out of rangeprogram header entry size too smallsection header entry size too smallinitial section not nullextended section count too smallprogram offset or size overflows int64section offset or size overflows int64field overflows 32-bit classunknown section idsection out of order or duplicatedsection name exceeds sectionsection too largetoo many sectionssection past end of fileread past end of sectionsubsection exceeds sectiontrailing bytes in sectioncount exceeds section sizesection has no contents in filesection not in a segmentsection in multiple segmentsbad segment flagsempty symbol tableentry size mismatchtable size not multiple of entry sizesymbol table link not a string tableLEB128 too longLEB128 overflows typesection too short for compression headercompressed size overflows int64unsupported compressionnon-constant instruction in constant expressionnon-constant SIMD instruction in constant expressionbad limits flagsunknown import kindfunction index space overflows uint32names out of orderempty relocation datano symbols for relocationrelocation unsupported for machine"
+const _buildErr_name = "index out of rangesection not foundno symbolsno debug lineno binary: Read not called or failedunknown formatnot a string tablestring offset out of rangeunterminated stringbad magicunsupported versionident and header versions differunknown classunknown data encodingheader table offset overflows int64section count without section tablesection name table index out of rangeprogram header entry size too smallsection header entry size too smallinitial section not nullextended section count too smallprogram offset or size overflows int64section offset or size overflows int64field overflows 32-bit classunknown section idsection out of order or duplicatedsection name exceeds sectionsection too largetoo many sectionssection past end of fileread past end of sectionsubsection exceeds sectiontrailing bytes in sectioncount exceeds section sizesection has no contents in filesection not in a segmentsection in multiple segmentsbad segment flagsempty symbol tableentry size mismatchtable size not multiple of entry sizesymbol table link not a string tableLEB128 too longLEB128 overflows typesection too short for compression headercompressed size overflows int64unsupported compressionnon-constant instruction in constant expressionnon-constant SIMD instruction in constant expressionbad limits flagsunknown import kindfunction index space overflows uint32names out of orderempty relocation datano symbols for relocationrelocation unsupported for machineundefined symbolsymbol defined in terms of itselfexpression nested too deeplydivision by zeromemory region not foundtoo many script sourcesexpression needs a link-time valuemalformed numbernumber overflows 64 bitsbad memory region attributememory region defined twice"
 
-var _buildErr_index = [...]uint16{0, 18, 35, 45, 58, 94, 108, 126, 152, 171, 180, 199, 231, 244, 265, 300, 335, 372, 407, 442, 466, 498, 536, 574, 602, 620, 654, 682, 699, 716, 740, 764, 790, 815, 841, 872, 896, 924, 941, 959, 978, 1015, 1051, 1066, 1087, 1127, 1158, 1181, 1228, 1280, 1296, 1315, 1352, 1370, 1391, 1416, 1450}
+var _buildErr_index = [...]uint16{0, 18, 35, 45, 58, 94, 108, 126, 152, 171, 180, 199, 231, 244, 265, 300, 335, 372, 407, 442, 466, 498, 536, 574, 602, 620, 654, 682, 699, 716, 740, 764, 790, 815, 841, 872, 896, 924, 941, 959, 978, 1015, 1051, 1066, 1087, 1127, 1158, 1181, 1228, 1280, 1296, 1315, 1352, 1370, 1391, 1416, 1450, 1466, 1499, 1527, 1543, 1566, 1589, 1623, 1639, 1663, 1690, 1717}
 
 func (i buildErr) String() string {
 	idx := int(i) - 1

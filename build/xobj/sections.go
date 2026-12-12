@@ -18,6 +18,10 @@ const (
 	ClassData               // data: initialized data loaded at run time.
 	ClassBSS                // bss: zero-initialized data occupying no file bytes.
 	ClassDebug              // debug: DWARF.
+	// ClassROData is initialized data loaded at run time and never written:
+	// constants, string literals, lookup tables. Only ELF tells it apart; a
+	// WebAssembly data segment is always [ClassData].
+	ClassROData // rodata
 )
 
 func (c Class) String() string {
@@ -30,6 +34,8 @@ func (c Class) String() string {
 		return "bss"
 	case ClassDebug:
 		return "debug"
+	case ClassROData:
+		return "rodata"
 	}
 	return "meta"
 }
@@ -56,13 +62,12 @@ type Section struct {
 	// describes only the Code section, by offset.
 	InLines  bool
 	LineBase uint64
+	// LMA is where a loaded section's bytes are placed at load time. It equals
+	// Addr unless an ELF PT_LOAD segment puts them elsewhere: a firmware image's
+	// .data runs from RAM and is loaded from flash. Zero for a section not
+	// loaded.
+	LMA uint64
 }
-
-// sectionFlag values xelf keeps unexported.
-const (
-	elfFlagAlloc     xelf.SectionFlag = 0x2 // SHF_ALLOC
-	elfFlagExecInstr xelf.SectionFlag = 0x4 // SHF_EXECINSTR
-)
 
 // NumSections returns the number of entries in the binary's section table. In
 // an ELF binary that counts the null section at index 0, which
@@ -125,12 +130,15 @@ func (f *File) elfSections(yield func(Section) bool) error {
 			Index:    i,
 			Off:      sh.Offset,
 			Size:     sh.SizeOnFile,
-			Loaded:   sh.Flags&elfFlagAlloc != 0,
+			Loaded:   sh.Flags&xelf.SecFlagAlloc != 0,
 			Addr:     sh.Addr,
 			LineBase: sh.Addr,
 		}
 		if sec.Loaded {
-			sec.MemSize, sec.InLines = sh.SizeOnFile, true
+			sec.MemSize, sec.InLines, sec.LMA = sh.SizeOnFile, true, sh.Addr
+			if lma, err := s.LoadAddr(); err == nil {
+				sec.LMA = lma
+			}
 		}
 		debug, err := isDebug(f.scratch[:], s)
 		if err != nil {
@@ -141,10 +149,12 @@ func (f *File) elfSections(yield func(Section) bool) error {
 			sec.Size, sec.Class = 0, ClassBSS
 		case debug:
 			sec.Class = ClassDebug
-		case sh.Flags&elfFlagExecInstr != 0:
+		case sh.Flags&xelf.SecFlagExecInstr != 0:
 			sec.Class = ClassCode
-		case sec.Loaded:
+		case sec.Loaded && sh.Flags&xelf.SecFlagWrite != 0:
 			sec.Class = ClassData
+		case sec.Loaded:
+			sec.Class = ClassROData
 		}
 		if !yield(sec) {
 			return nil
