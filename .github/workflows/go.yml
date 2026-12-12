@@ -24,6 +24,11 @@ jobs:
     - name: Build
       run: go build -v ./...
 
+    # Firmware targets have a 32-bit int: a constant that only fits in 64
+    # bits builds here and breaks every TinyGo build that imports it.
+    - name: Vet 32-bit
+      run: GOARCH=386 go vet ./... && GOARCH=arm go vet ./...
+
     - name: Test
       run: go test -v -coverprofile=coverage.txt -covermode=atomic ./...
 

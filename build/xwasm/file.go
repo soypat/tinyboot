@@ -3,6 +3,7 @@ package xwasm
 import (
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/soypat/tinyboot/build"
 )
@@ -275,7 +276,7 @@ func appendAt(dst []byte, r io.ReaderAt, off, size uint64) ([]byte, error) {
 	if size == 0 {
 		return dst, nil
 	}
-	if sliceCapWithSize(1, size) < 0 || size > uint64(1<<63-1-len(dst)) {
+	if sliceCapWithSize(1, size) < 0 || size > uint64(math.MaxInt-len(dst)) {
 		return dst, build.ErrSectionTooLarge
 	}
 	dst = slicesGrow(dst, int(size))
