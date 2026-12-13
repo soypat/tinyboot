@@ -307,6 +307,13 @@ func (h Header) HeaderSize() int {
 
 type ProgFlag uint32
 
+// Segment permission flags (PF_*), the bits of [ProgHeader.Flags].
+const (
+	ProgFlagX = ProgFlag(progFlagX) // Executable
+	ProgFlagW = ProgFlag(progFlagW) // Writable
+	ProgFlagR = ProgFlag(progFlagR) // Readable
+)
+
 type ProgHeader struct {
 	Type       ProgType // Entry type.
 	Flags      ProgFlag // Access permission flags.
@@ -421,6 +428,15 @@ type prog struct {
 }
 
 type SectionFlag uint64
+
+// Section flags (SHF_*), the bits of [SectionHeader.Flags] callers most often test.
+const (
+	SecFlagWrite      = SectionFlag(secFlagWrite)      // Section contains writable data
+	SecFlagAlloc      = SectionFlag(secFlagAlloc)      // Section occupies memory at run time
+	SecFlagExecInstr  = SectionFlag(secFlagExecInstr)  // Section contains instructions
+	SecFlagTLS        = SectionFlag(secFlagTLS)        // Section contains thread-local data
+	SecFlagCompressed = SectionFlag(secFlagCompressed) // Section is compressed
+)
 
 // A SectionHeader represents a single ELF section header.
 type SectionHeader struct {
@@ -553,6 +569,15 @@ type Sym struct {
 	Value uint64 // Symbol value.
 	Size  uint64 // Size of associated object.
 }
+
+// Bind returns the symbol's binding, the high nibble of st_info.
+func (s Sym) Bind() SymBind { return SymBind(s.Info >> 4) }
+
+// Type returns the symbol's type, the low nibble of st_info.
+func (s Sym) Type() SymType { return SymType(s.Info & 0xf) }
+
+// Vis returns the symbol's visibility, the low two bits of st_other.
+func (s Sym) Vis() SymVis { return SymVis(s.Other & 3) }
 
 // Dyn is a ELF dynamic structure. The ".dynamic" section contains an array of them.
 type Dyn struct {

@@ -18,6 +18,7 @@ vendor/
 # `__debug_bin` Debug binary generated in VSCode when using the built-in debugger.
 *_bin
 *.bin
+*/bindiff
 # The picobin binary when running go build ./cmd/picobin
 picobin
 !cmd/picobin

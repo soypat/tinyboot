@@ -149,7 +149,8 @@ func (f relocField) patch(b []byte, base uint64, bo binary.ByteOrder) bool {
 //
 // The zero value is unusable; see [RelocReaderAt.Reset].
 type RelocReaderAt struct {
-	r      io.ReaderAt
+	// r is held by value so that binding to a section allocates nothing.
+	r      io.SectionReader
 	fields []relocField // Sorted by offset.
 	bo     binary.ByteOrder
 	fail   RelocError
@@ -171,7 +172,7 @@ type RelocReaderAt struct {
 // alone, which [RelocReaderAt.Err] reports; the rest of the section is still
 // usable, and an unresolved address simply fails to match a symbol.
 func (rr *RelocReaderAt) Reset(f *File, sec FileSection) (relocated bool, err error) {
-	rr.r, rr.fields, rr.fail = sec.Open(), rr.fields[:0], 0
+	rr.r, rr.fields, rr.fail = sec.reader(), rr.fields[:0], 0
 	hdr := f.Header()
 	rr.bo = hdr.ByteOrder()
 	if hdr.Type != TypeRelocatable {

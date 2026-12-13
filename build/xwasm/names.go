@@ -27,8 +27,8 @@ const (
 // NameEntry is one entry of a name map: the index it names, and where the name
 // lies in the module. Len sizes the buffer [NameReader.ReadName] reads it into.
 type NameEntry struct {
-	Index uint32
 	Off   uint64 // File offset of the name's bytes.
+	Index uint32
 	Len   uint32
 }
 
@@ -46,12 +46,12 @@ type NameReader struct {
 	c      cursor
 	start  int64
 	secEnd int64 // End of the name section; c.end is the open map's end.
-	ok     bool  // Module has a name section.
+	err    error
 	// The open map.
 	count, next uint32
 	last        uint32 // Index of the previous entry, to check ordering.
+	ok          bool   // Module has a name section.
 	done        bool
-	err         error
 }
 
 // Reset points nr at f's "name" section, reading through buf, which need only

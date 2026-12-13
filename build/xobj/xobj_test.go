@@ -106,8 +106,9 @@ func TestSections(t *testing.T) {
 	}
 }
 
-// TestSymbols_ELF checks the walk yields exactly the table's sized symbols, and
-// that an offset plus its section's address gives back the symbol's value.
+// TestSymbols_ELF checks the walk yields exactly the table's functions, data
+// objects and untyped symbols other than unsized local ones, and that an offset
+// plus its section's address gives back the symbol's value.
 func TestSymbols_ELF(t *testing.T) {
 	for _, name := range fixtures {
 		var f File
@@ -120,22 +121,34 @@ func TestSymbols_ELF(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var want int
+		var want, untyped int
 		for _, sym := range table {
 			typ := xelf.SymType(sym.Info & 0xf)
-			if (typ == xelf.SymTypeFunc || typ == xelf.SymTypeObject) && sym.Shndx > 0 && xelf.SectionIndex(sym.Shndx) < xelf.SecIdxReserveLo {
+			inSection := sym.Shndx > 0 && xelf.SectionIndex(sym.Shndx) < xelf.SecIdxReserveLo
+			label := typ == xelf.SymTypeNoType && (sym.Bind() != xelf.SymBindLocal || sym.Size > 0)
+			if inSection && (typ == xelf.SymTypeFunc || typ == xelf.SymTypeObject || label) {
 				want++
 			}
 		}
-		var got int
+		var got, thumb int
 		for sym := range f.Symbols {
 			got++
 			s, _ := ef.Section(sym.Section)
-			value := table[sym.Index-1].Value
-			if sym.Func && ef.Header().Machine == xelf.MachineARM {
-				value &^= 1 // Thumb bit.
+			raw := table[sym.Index-1]
+			value := raw.Value
+			wantThumb := raw.Type() == xelf.SymTypeFunc && value&1 != 0 && ef.Header().Machine == xelf.MachineARM
+			if wantThumb {
+				value &^= 1
+				thumb++
 			}
 			symName := symbolName(t, &f, sym)
+			if sym.Thumb != wantThumb || sym.Func != (raw.Type() == xelf.SymTypeFunc) || sym.Untyped != (raw.Type() == xelf.SymTypeNoType) {
+				t.Errorf("%s: %s of type %v with value %#x: func %v untyped %v thumb %v",
+					name, symName, raw.Type(), raw.Value, sym.Func, sym.Untyped, sym.Thumb)
+			}
+			if sym.Untyped {
+				untyped++
+			}
 			if s.SectionHeader().Addr+sym.Off != value {
 				t.Errorf("%s: %s at section offset %#x, value %#x", name, symName, sym.Off, value)
 			}
@@ -143,12 +156,71 @@ func TestSymbols_ELF(t *testing.T) {
 			if symName != string(wantName) {
 				t.Errorf("%s: symbol %d named %q, want %q", name, sym.Index, symName, wantName)
 			}
+			if wantBind := Bind(table[sym.Index-1].Bind()); sym.Bind != wantBind {
+				t.Errorf("%s: %s bound %v, want %v", name, symName, sym.Bind, wantBind)
+			}
 		}
 		if err := f.Err(); err != nil {
 			t.Fatal(name, err)
 		}
 		if got != want {
 			t.Errorf("%s: walk yields %d symbols, table holds %d", name, got, want)
+		}
+		t.Logf("%s: %d symbols, %d untyped, %d Thumb functions", name, got, untyped, thumb)
+	}
+}
+
+// TestSections_load checks the classes and load addresses of a firmware
+// image's loaded sections. A pico-sdk image keeps constants in .rodata and has its
+// .ARM.exidx covered by both a PT_ARM_EXIDX and a PT_LOAD; both images load
+// .data from flash and run it from RAM.
+func TestSections_load(t *testing.T) {
+	type want struct {
+		class     Class
+		addr, lma uint64
+	}
+	for _, tc := range []struct {
+		name string
+		want map[string]want
+	}{
+		{"../../testdata/blink.elf", map[string]want{
+			".text":      {ClassCode, 0x10000000, 0x10000000},
+			".rodata":    {ClassROData, 0x10001464, 0x10001464},
+			".ARM.exidx": {ClassROData, 0x10001540, 0x10001540},
+			".data":      {ClassCode, 0x20000110, 0x10001564},
+			".bss":       {ClassBSS, 0x20000258, 0x20000258},
+		}},
+		{"../../testdata/pca10040-blinky.elf", map[string]want{
+			".text":  {ClassCode, 0, 0},
+			".stack": {ClassBSS, 0x20000000, 0x20000000},
+			".data":  {ClassData, 0x20000800, 0x10c8},
+			".bss":   {ClassBSS, 0x20000808, 0x20000808},
+		}},
+	} {
+		var f File
+		readFixture(t, tc.name, &f)
+		seen := 0
+		for s := range f.Sections {
+			secName := sectionName(t, &f, s.Index)
+			w, ok := tc.want[secName]
+			if !ok {
+				if !s.Loaded && s.LMA != 0 {
+					t.Errorf("%s: %s not loaded but has LMA %#x", tc.name, secName, s.LMA)
+				}
+				continue
+			}
+			seen++
+			got := want{s.Class, s.Addr, s.LMA}
+			if got != w {
+				t.Errorf("%s: %s is %v at %#x loaded at %#x, want %v at %#x loaded at %#x",
+					tc.name, secName, got.class, got.addr, got.lma, w.class, w.addr, w.lma)
+			}
+		}
+		if err := f.Err(); err != nil {
+			t.Fatal(err)
+		}
+		if seen != len(tc.want) {
+			t.Errorf("%s: found %d of %d sections", tc.name, seen, len(tc.want))
 		}
 	}
 }

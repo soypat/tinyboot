@@ -7,24 +7,16 @@ import (
 	"github.com/soypat/tinyboot/build/xobj"
 )
 
-// xelf keeps its prog flag constants unexported, so the values this package
-// needs are restated here.
-const (
-	progFlagX xelf.ProgFlag = 0x1 // PF_X
-	progFlagW xelf.ProgFlag = 0x2 // PF_W
-	progFlagR xelf.ProgFlag = 0x4 // PF_R
-)
-
 // progPerms renders segment permissions as an ls-style rwx triad.
 func progPerms(f xelf.ProgFlag) string {
 	perms := []byte("---")
-	if f&progFlagR != 0 {
+	if f&xelf.ProgFlagR != 0 {
 		perms[0] = 'r'
 	}
-	if f&progFlagW != 0 {
+	if f&xelf.ProgFlagW != 0 {
 		perms[1] = 'w'
 	}
-	if f&progFlagX != 0 {
+	if f&xelf.ProgFlagX != 0 {
 		perms[2] = 'x'
 	}
 	return string(perms)
