@@ -206,7 +206,8 @@ func (f *Formatter) startBlock(datalen int, targetAddr uint32) (Block, error) {
 	if f.Flags&FlagFamilyIDPresent != 0 {
 		familyOrSize = f.FamilyID
 	} else {
-		if datalen > math.MaxUint32 {
+		// Widened: on a 32-bit int the constant does not fit, and no int exceeds it.
+		if int64(datalen) > math.MaxUint32 {
 			return Block{}, errFamilyIDOverflow
 		}
 		familyOrSize = uint32(datalen)
@@ -216,7 +217,7 @@ func (f *Formatter) startBlock(datalen int, targetAddr uint32) (Block, error) {
 	if excedent != 0 {
 		numBlocks++
 	}
-	if numBlocks > math.MaxUint32 {
+	if int64(numBlocks) > math.MaxUint32 {
 		return Block{}, errNumBlocksOverflow
 	}
 	block := Block{
