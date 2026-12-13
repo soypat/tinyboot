@@ -1,7 +1,7 @@
 name: memci
 
 # Reports what a PR does to benchmark allocations and binary size. Runs PR code,
-# so it takes no write permissions; memci-comment.yml posts the result.
+# so it takes no write permissions; memci-publish.yml posts the result.
 
 on:
   pull_request:

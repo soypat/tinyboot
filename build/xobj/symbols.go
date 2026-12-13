@@ -30,22 +30,31 @@ func (b Bind) String() string {
 	return "bind(" + strconv.Itoa(int(b)) + ")"
 }
 
-// Symbol is a named range of a section: a function or a data object. Its name
+// Symbol is a named range of a section: a function, a data object, or an ELF
+// symbol of no stated type, such as a vector table or a section boundary. Its name
 // is read on request: [File.SymbolNameLen] sizes a buffer,
 // [File.ReadSymbolName] fills it, for as long as f describes the binary the
 // symbol came from.
 type Symbol struct {
+	// Off and Size locate the symbol within its section. A WebAssembly
+	// function's range covers its body's size prefix, and a segment's its
+	// header, so that between them they tile the section.
+	Off, Size uint64
 	// Index is the symbol's index in its format's own numbering: its ELF symbol
 	// table index, or a WebAssembly function's index in the function index
 	// space (imports first) or data segment's index.
 	Index int
 	// Section is the [Section.Index] of the section the symbol lies in.
 	Section int
-	// Off and Size locate the symbol within its section. A WebAssembly
-	// function's range covers its body's size prefix, and a segment's its
-	// header, so that between them they tile the section.
-	Off, Size uint64
-	Func      bool // A function rather than a data object.
+
+	Func bool // A function rather than a data object.
+	// Untyped marks an ELF symbol of type NOTYPE: an address a linker script
+	// or assembly source names without saying what lies there, such as a
+	// vector table or the start of .bss. Func is false for one.
+	Untyped bool
+	// Thumb marks an ARM Thumb function, whose ELF value has bit 0 set. Off
+	// leaves that bit out: it locates the function's first instruction.
+	Thumb bool
 	// Bind is the ELF symbol's binding. A linked WebAssembly module has no
 	// notion of one and reports [BindGlobal] for everything.
 	Bind Bind
@@ -56,7 +65,10 @@ type Symbol struct {
 }
 
 // Symbols yields the binary's functions and data objects. ELF symbols come in
-// symbol table order, limited to FUNC and OBJECT symbols in a real section. A
+// symbol table order, limited to those in a real section that are FUNC,
+// OBJECT, or NOTYPE and either sized or not local. That last rule leaves out
+// the local labels assemblers emit by the thousand, ARM's $t and $d mapping
+// symbols among them, and keeps what a linker script defines. A
 // WebAssembly module yields every function body in order of index, then every
 // data segment, whether or not its name section names them. [File.Err]
 // reports why a walk stopped early.
@@ -109,7 +121,13 @@ func (f *File) elfSymbols(yield func(Symbol) bool) error {
 	thumb := f.elf.Header().Machine == xelf.MachineARM
 	for sym, ok := sr.Next(); ok; sym, ok = sr.Next() {
 		typ := sym.Type()
-		if typ != xelf.SymTypeFunc && typ != xelf.SymTypeObject {
+		switch typ {
+		case xelf.SymTypeFunc, xelf.SymTypeObject:
+		case xelf.SymTypeNoType:
+			if sym.Bind() == xelf.SymBindLocal && sym.Size == 0 {
+				continue
+			}
+		default:
 			continue
 		}
 		idx := int(sym.Shndx)
@@ -117,9 +135,10 @@ func (f *File) elfSymbols(yield func(Symbol) bool) error {
 		if idx <= 0 || idx >= nsect || xelf.SectionIndex(sym.Shndx) >= xelf.SecIdxReserveLo {
 			continue
 		}
-		if thumb && typ == xelf.SymTypeFunc {
-			// The ARM ELF ABI marks a Thumb function by setting bit 0 of its
-			// value; its first instruction is at the value with that bit clear.
+		// The ARM ELF ABI marks a Thumb function by setting bit 0 of its
+		// value; its first instruction is at the value with that bit clear.
+		isThumb := thumb && typ == xelf.SymTypeFunc && sym.Value&1 != 0
+		if isThumb {
 			sym.Value &^= 1
 		}
 		sec, err := f.elf.Section(idx)
@@ -131,11 +150,13 @@ func (f *File) elfSymbols(yield func(Symbol) bool) error {
 			Section: idx,
 			// A relocatable object's sections all sit at address zero, where
 			// this leaves the symbol value as it is.
-			Off:  sym.Value - sec.SectionHeader().Addr,
-			Size: sym.Size,
-			Func: typ == xelf.SymTypeFunc,
-			Bind: Bind(sym.Bind()),
-			name: xwasm.NameEntry{Off: uint64(sym.Name)},
+			Off:     sym.Value - sec.SectionHeader().Addr,
+			Size:    sym.Size,
+			Func:    typ == xelf.SymTypeFunc,
+			Untyped: typ == xelf.SymTypeNoType,
+			Thumb:   isThumb,
+			Bind:    Bind(sym.Bind()),
+			name:    xwasm.NameEntry{Off: uint64(sym.Name)},
 		}) {
 			return nil
 		}

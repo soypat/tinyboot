@@ -19,7 +19,10 @@ type placement struct {
 	// inLines marks an address in the space the DWARF line table describes. An
 	// ELF binary has one address space for everything it loads. A WebAssembly
 	// module does not: line addresses are Code section offsets, and a data
-	// segment's offset in its own section would alias them.
+	// segment's offset in its own section would alias them. An untyped ELF
+	// symbol is left out of it too: it says nothing of what lies at its
+	// address, which is most often data, such as a vector table, where a
+	// linker leaves line sequences of the code it discarded.
 	inLines bool
 }
 
@@ -37,6 +40,7 @@ type tiling struct {
 type claim struct {
 	name        string
 	start, size uint64
+	untyped     bool
 }
 
 func newTiling(nsect, nsyms int) tiling {
@@ -89,7 +93,7 @@ func (t *tiling) tileSection(section string, size int64, claims []claim, inLines
 			section: section,
 			addr:    start,
 			size:    size,
-			inLines: inLines,
+			inLines: inLines && !p.untyped,
 		})
 	}
 	t.remainder[section] = size - attributed
@@ -175,9 +179,10 @@ func tileSymbols(f *xobj.File, mem bool) (tiling, error) {
 			return tiling{}, fmt.Errorf("symbols: %w", err)
 		}
 		bySection[sym.Section] = append(bySection[sym.Section], claim{
-			name:  name,
-			start: sec.lineBase + sym.Off,
-			size:  sym.Size,
+			name:    name,
+			start:   sec.lineBase + sym.Off,
+			size:    sym.Size,
+			untyped: sym.Untyped,
 		})
 		nsyms++
 	}

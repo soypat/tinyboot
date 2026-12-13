@@ -106,8 +106,9 @@ func TestSections(t *testing.T) {
 	}
 }
 
-// TestSymbols_ELF checks the walk yields exactly the table's sized symbols, and
-// that an offset plus its section's address gives back the symbol's value.
+// TestSymbols_ELF checks the walk yields exactly the table's functions, data
+// objects and untyped symbols other than unsized local ones, and that an offset
+// plus its section's address gives back the symbol's value.
 func TestSymbols_ELF(t *testing.T) {
 	for _, name := range fixtures {
 		var f File
@@ -120,22 +121,34 @@ func TestSymbols_ELF(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var want int
+		var want, untyped int
 		for _, sym := range table {
 			typ := xelf.SymType(sym.Info & 0xf)
-			if (typ == xelf.SymTypeFunc || typ == xelf.SymTypeObject) && sym.Shndx > 0 && xelf.SectionIndex(sym.Shndx) < xelf.SecIdxReserveLo {
+			inSection := sym.Shndx > 0 && xelf.SectionIndex(sym.Shndx) < xelf.SecIdxReserveLo
+			label := typ == xelf.SymTypeNoType && (sym.Bind() != xelf.SymBindLocal || sym.Size > 0)
+			if inSection && (typ == xelf.SymTypeFunc || typ == xelf.SymTypeObject || label) {
 				want++
 			}
 		}
-		var got int
+		var got, thumb int
 		for sym := range f.Symbols {
 			got++
 			s, _ := ef.Section(sym.Section)
-			value := table[sym.Index-1].Value
-			if sym.Func && ef.Header().Machine == xelf.MachineARM {
-				value &^= 1 // Thumb bit.
+			raw := table[sym.Index-1]
+			value := raw.Value
+			wantThumb := raw.Type() == xelf.SymTypeFunc && value&1 != 0 && ef.Header().Machine == xelf.MachineARM
+			if wantThumb {
+				value &^= 1
+				thumb++
 			}
 			symName := symbolName(t, &f, sym)
+			if sym.Thumb != wantThumb || sym.Func != (raw.Type() == xelf.SymTypeFunc) || sym.Untyped != (raw.Type() == xelf.SymTypeNoType) {
+				t.Errorf("%s: %s of type %v with value %#x: func %v untyped %v thumb %v",
+					name, symName, raw.Type(), raw.Value, sym.Func, sym.Untyped, sym.Thumb)
+			}
+			if sym.Untyped {
+				untyped++
+			}
 			if s.SectionHeader().Addr+sym.Off != value {
 				t.Errorf("%s: %s at section offset %#x, value %#x", name, symName, sym.Off, value)
 			}
@@ -153,6 +166,7 @@ func TestSymbols_ELF(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: walk yields %d symbols, table holds %d", name, got, want)
 		}
+		t.Logf("%s: %d symbols, %d untyped, %d Thumb functions", name, got, untyped, thumb)
 	}
 }
 
